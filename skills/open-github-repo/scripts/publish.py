@@ -54,8 +54,8 @@ MACHINE_PATH = re.compile("|".join((
     re.escape("-Users") + "-[A-Za-z0-9_.]+",
 )))
 
-# Credential and runtime shapes that must never ship, taken from the proven
-# publish-skill.sh deny list plus the shapes named by this skill.
+# Credential and runtime shapes that must never ship, carried over from the
+# earlier publisher's deny list plus the shapes named by this skill.
 DENY_NAMES = frozenset((
     "config.yaml", ".env", "local.env", "id_rsa", "id_ed25519",
     "credentials", "credentials.json", ".npmrc", ".netrc",

@@ -14,7 +14,7 @@ No located controlled study isolates the proposed post-task, title-only output. 
 
 ## Local test
 
-Use [the existing Completion rule](../SKILL.md#procedure) and [eval fixtures](../evals/evals.json). Freeze current skill as A, append only the title-only final list in B to test that exact mechanism, and defer a separate evidence-first candidate unless needed. If seeking a deployable improvement first, compare A directly against the evidence-first candidate instead; this does not answer the title-only question.
+Use [the acceptance criteria](../SKILL.md#acceptance) and [eval fixtures](../evals/evals.json). Freeze current skill as A, append only the title-only final list in B to test that exact mechanism, and defer a separate evidence-first candidate unless needed. If seeking a deployable improvement first, compare A directly against the evidence-first candidate instead; this does not answer the title-only question.
 
 Start with cases 5 (actually ran the shipped-default test), 10 (actually ran both checkers and blocked on the missing dependency), and 13 (read-only, no target edits or execution). Use the same model/harness, matched fixtures, and fresh isolated contexts. If no case reproduces an omission, obtain one real missed-constraint example rather than claiming gains from baseline cases that already pass. Lock the rubric before running. Grade applicable checks and overall pass from tool traces, file changes, outputs, and verdict as appropriate, independently of checklist wording. Track false completion claims and protect a passing read-only case from regressions. A small paired smoke run supports deciding whether to invest further, not claiming stable uplift.
 

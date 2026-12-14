@@ -111,7 +111,7 @@ N 默认 15 分钟——操作者可能正在看，留出反应时间。
 - 证据：<接管会话路径>
 ```
 
-`.cache/` 已 gitignore；`publish-skill.sh` 只发布 `git ls-tree origin/main` 的已跟踪文件，报告不会进公开仓库。
+`.cache/` 已 gitignore；`publish.py` 只发布 `origin/main` 上的已跟踪文件，报告不会进公开仓库。
 
 ## 7. 当前 harness 的映射（可替换层）
 
