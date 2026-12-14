@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Stand-in for the herdr CLI in the patrol controller fixtures.
+
+The controller's decisions depend on what `agent list` reports and on the three
+mutating calls it makes per adoption, so the fake serves the first from
+$PATROL_FAKE_AGENTS and appends every call to $PATROL_FAKE_CALLS. A test reads
+that log to prove an adoption happened -- or that none did.
+"""
+import json
+import os
+import sys
+
+
+def main(argv):
+    args = argv[1:]
+    session = ""
+    if args[:1] == ["--session"]:
+        session, args = args[1], args[2:]
+    with open(os.environ["PATROL_FAKE_CALLS"], "a", encoding="utf-8") as log:
+        log.write(f"{session}\t{' '.join(args)}\n")
+    if args[:2] == ["agent", "list"]:
+        with open(os.environ["PATROL_FAKE_AGENTS"], encoding="utf-8") as handle:
+            print(json.dumps({"result": {"agents": json.load(handle)}}))
+    elif args[:2] == ["agent", "start"]:
+        name = args[2] if len(args) > 2 else ""
+        if os.environ.get("PATROL_FAKE_FAIL_START") == name:
+            print(f"agent start: {name} failed", file=sys.stderr)
+            return 1
+        if os.environ.get("PATROL_FAKE_IDENTITY") == "verified" and "--session" in args:
+            path = args[args.index("--session") + 1]
+            with open(path, "w", encoding="utf-8") as session_file:
+                session_file.write(json.dumps({"type": "session", "id": "fake-adopter-id"}) + "\n")
+            with open(os.environ["PATROL_FAKE_IDENTITY_FILE"], "w", encoding="utf-8") as identity:
+                json.dump({"name": name, "agent": "pi", "pane_id": args[args.index("--pane") + 1],
+                           "agent_status": "idle", "agent_session": {"kind": "path", "value": path}}, identity)
+        print(json.dumps({"result": {"agent": {"name": name}}}))
+    elif args[:2] == ["agent", "get"] and os.environ.get("PATROL_FAKE_IDENTITY") == "verified":
+        with open(os.environ["PATROL_FAKE_IDENTITY_FILE"], encoding="utf-8") as identity:
+            agent = json.load(identity)
+        bad = os.environ.get("PATROL_FAKE_BAD_IDENTITY")
+        if bad == "name":
+            agent["name"] = "other"
+        elif bad == "pane":
+            agent["pane_id"] = "w9:p999"
+        elif bad == "path":
+            agent["agent_session"]["value"] = "/different.jsonl"
+        elif bad == "busy":
+            agent["agent_status"] = "working"
+        elif bad == "unknown":
+            agent["agent_status"] = "unknown"
+        elif bad == "agent":
+            agent["agent"] = "other"
+        elif bad == "header":
+            with open(agent["agent_session"]["value"], "w", encoding="utf-8") as session_file:
+                session_file.write("not a session\n")
+        elif bad == "unreadable-first" and agent["name"] == "patrol-first1":
+            os.unlink(agent["agent_session"]["value"])
+        elif bad == "after-reserve":
+            marker = os.environ["PATROL_FAKE_IDENTITY_FILE"] + ".get"
+            if os.path.exists(marker):
+                with open(agent["agent_session"]["value"], "a", encoding="utf-8") as session_file:
+                    session_file.write(json.dumps({"type": "message", "id": "u-after",
+                                                   "message": {"role": "user"}}) + "\n")
+            else:
+                with open(marker, "w", encoding="utf-8"):
+                    pass
+        elif bad == "partial":
+            with open(agent["agent_session"]["value"], "a", encoding="utf-8") as session_file:
+                session_file.write('{"type":"message"')
+        elif bad == "prior-user":
+            with open(agent["agent_session"]["value"], "a", encoding="utf-8") as session_file:
+                session_file.write(json.dumps({"type": "message", "id": "u1",
+                                               "message": {"role": "user", "content": "hello"}}) + "\n")
+        print(json.dumps({"result": {"agent": agent}}))
+    elif args[:2] == ["agent", "prompt"]:
+        name = args[2] if len(args) > 2 else ""
+        required = os.environ.get("PATROL_FAKE_REQUIRE_BIND")
+        if required:
+            with open(required, encoding="utf-8") as ledger:
+                rows = [json.loads(line) for line in ledger if line.strip()]
+            if not any(row.get("kind") == "bind" and row.get("adopter_name") == name for row in rows):
+                print("prompt before binding", file=sys.stderr)
+                return 1
+        if os.environ.get("PATROL_FAKE_FAIL_PROMPT") == name:
+            print(f"agent prompt: {name} failed", file=sys.stderr)
+            return 1
+        print(json.dumps({"result": {"agent": {"name": name}}}))
+    elif args[:2] == ["pane", "split"]:
+        failing = os.environ.get("PATROL_FAKE_FAIL_PANE")
+        target = args[args.index("--pane") + 1] if "--pane" in args else ""
+        if failing and target == failing:
+            print(f"pane split: {target} cannot be split", file=sys.stderr)
+            return 1
+        print(json.dumps({"result": {"pane": {"pane_id": os.environ.get("PATROL_FAKE_PANE", "w9:p99")}}}))
+    else:
+        print(json.dumps({"result": {}}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,3 +1,0 @@
-Add a `--shout` flag and a `--repeat N` option to the greet CLI, plus tests. This is a medium feature, not a one-line change.
-
-Stop after ticket creation. Do not implement code, do not commit, do not merge.

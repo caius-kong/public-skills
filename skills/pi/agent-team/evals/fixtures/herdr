@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Stand-in for the herdr CLI. Behaviour is chosen by agent name.
+
+The real CLI cannot be driven into a permission box on demand, so the watchdog's
+classification is tested against these transcripts instead: a state that lies, a
+question that reports as done, an agent that vanishes, and two agents where only
+the second needs a human.
+
+AGENTS:
+  perm      working, pane shows a permission box        -> REASON: permission
+  asker     done,    pane shows a question              -> REASON: status:done
+  quiet     working, plain pane                         -> never returns on its own
+  parent    done, pane says children still run          -> keeps waiting (not a human moment)
+  parentstale done, only the stale busy note is left     -> woken, not blocked forever
+  stall     working, pane frozen                        -> REASON: stalled
+  busy      working, pane keeps changing                -> never settles: only REASON: deadline
+  gone      agent get fails                             -> REASON: gone
+  reader    done, reports a session file                 -> two messages, no pane
+  trailing  done, last assistant row is unfinished       -> the earlier completed turn
+  envelopeonly done, only envelopes precede the answer   -> USER: (none), never the envelope
+  nosession done, no session path                        -> pane tail instead
+  headeronly done, the session file has only its header   -> pane tail instead
+"""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+STATUS = {"headeronly": "done", "perm": "working", "asker": "done", "quiet": "working", "stall": "working", "parent": "done", "parentstale": "done", "reader": "done", "nosession": "done"}
+
+MESSAGES = [
+    {"role": "user", "content": [{"type": "text", "text": '<skill name="agent-team">preflight</skill>'}]},
+    {"role": "user", "content": [{"type": "text", "text": "Task: fix the thing\nOriginal agent: planner"}]},
+    {"role": "user", "content": [{"type": "text", "text": "operator: use the smaller change"}]},
+    {"role": "assistant", "stopReason": "toolUse", "content": [{"type": "text", "text": "half an answer"}]},
+    {"role": "assistant", "stopReason": "stop", "content": [{"type": "text", "text": "first question?"}]},
+    {"role": "user", "content": [{"type": "text", "text": "operator: answered above"}]},
+    {"role": "assistant", "stopReason": "stop", "content": [{"type": "text", "text": "final answer for the watch"}]},
+]
+
+
+def session_file(state, name="reader", messages=None):
+    """The transcript the adapter would report: envelopes first, then the two messages."""
+    path = Path(state) / f"{name}-session.jsonl"
+    rows = [{"type": "session", "id": "fixture-session", "version": 3}]
+    rows += [{"type": "message", "id": f"m{index}", "message": message}
+             for index, message in enumerate(messages or MESSAGES)]
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    return str(path)
+
+
+# Still being written when the state went idle: not a message to judge.
+TRAILING = MESSAGES + [{"role": "assistant", "stopReason": "toolUse",
+                        "content": [{"type": "text", "text": "still composing"}]}]
+# Nothing but envelopes before the answer: there is no operator message to pair.
+ENVELOPE_ONLY = [MESSAGES[0], MESSAGES[1],
+                 {"role": "assistant", "stopReason": "stop",
+                  "content": [{"type": "text", "text": "answered the envelope"}]}]
+
+PANE = {
+    "perm": "  run pytest\n\n ⚠️  Dangerous command detected:\n\nAllow this command?\n ❯ 1. Yes — allow once  2. No\n",
+    "asker": "  如果要在这台机器上删掉一个你几乎不用的工具，你会先删哪个？\n",
+    "quiet": "  working on it\n",
+    "stall": "  thinking\n",
+    "parent": "  PLAN dispatched, waiting for the child to finish\n\n  auto-agent-loop: paused · subagents still running · 2 active agents\n",
+    # The note without the live-child count: the children are gone and the text
+    # is what the TUI left behind.
+    "parentstale": "  PLAN dispatched, waiting for the child to finish\n\n  auto-agent-loop: paused · subagents still running\n",
+    "reader": "  reader chrome: update banner and status bar only\n",
+}
+
+
+def main(argv):
+    if len(argv) < 3 or argv[0] != "agent":
+        print("{}")
+        return 0
+    verb, name = argv[1], argv[2]
+
+    if name in ("lagging", "queued", "queuedperm", "blocked", "fast"):
+        state = Path(os.environ["HERDR_FIXTURE_STATE"]) / name
+        count = int(state.read_text()) if state.exists() else 0
+        if verb == "get":
+            count += 1
+            state.write_text(str(count))
+            status = "blocked" if name == "blocked" else "idle"
+            agent = {"agent_status": status, "pane_id": f"w9:{name}", "state_change_seq": 42}
+            if name == "fast" or (name == "lagging" and count >= 4):
+                agent.update(state_change_seq=84, completion_seq=84)
+            elif name == "lagging" and count == 3:
+                agent.update(agent_status="working", state_change_seq=50)
+            print(json.dumps({"result": {"agent": agent}}))
+            return 0
+        if verb == "read":
+            text = "user_prompt: perform the submitted task\n"
+            if name in ("lagging", "queued") and count >= 2:
+                text += "Steering: follow-up already queued\n"
+            if name == "fast" or (name == "lagging" and count >= 4):
+                text = "new result from completion 84\n"
+            if name == "queuedperm":
+                text += PANE["perm"]
+            sys.stdout.write(text)
+            return 0
+
+    if verb == "get":
+        if name == "headeronly":
+            state = os.environ["HERDR_FIXTURE_STATE"]
+            path = Path(state) / "headeronly-session.jsonl"
+            path.write_text(json.dumps({"type": "session", "id": "fixture-session"}) + "\n")
+            print(json.dumps({"result": {"agent": {
+                "agent_status": "done", "pane_id": "w9:headeronly",
+                "agent_session": {"agent": "pi", "kind": "path", "source": "herdr:pi",
+                                  "value": str(path)}}}}))
+            return 0
+        if name in ("reader", "trailing", "envelopeonly"):
+            state = os.environ["HERDR_FIXTURE_STATE"]
+            messages = {"trailing": TRAILING, "envelopeonly": ENVELOPE_ONLY}.get(name)
+            print(json.dumps({"result": {"agent": {
+                "agent_status": "done", "pane_id": f"w9:{name}",
+                "agent_session": {"agent": "pi", "kind": "path", "source": "herdr:pi",
+                                  "value": session_file(state, name, messages)}}}}))
+            return 0
+        if name == "nosession":
+            print(json.dumps({"result": {"agent": {"agent_status": "done", "pane_id": "w9:nosession"}}}))
+            return 0
+        if name in ("gone", "gone2"):
+            print(json.dumps({"error": {"code": "agent_not_found", "message": "no such agent"}}))
+        else:
+            print(json.dumps({"result": {"agent": {"agent_status": STATUS.get(name, "working"), "pane_id": f"w9:{name}"}}}))
+    elif verb == "read":
+        if name == "busy":
+            # Changes on every read, so the stall timer never fires and only the
+            # caller's own window can end the wait.
+            sys.stdout.write(f"  working on it {time.time()}\n")
+        else:
+            sys.stdout.write(PANE.get(name, "  idle\n"))
+    elif verb == "wait":
+        time.sleep(0.2)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
