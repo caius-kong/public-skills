@@ -1,0 +1,14 @@
+[
+  {"id": 1, "split": "development", "query": "发布一下", "should_trigger": true},
+  {"id": 2, "split": "development", "query": "我要把这个私有仓开源，先帮我看看这批内容能不能公开。", "should_trigger": true},
+  {"id": 3, "split": "development", "query": "把这个仓库的 extensions 和 tests 发到我的公开仓库去。", "should_trigger": true},
+  {"id": 4, "split": "held_out", "query": "公开仓库那边有段时间没同步了，帮我把过期的单元更新一下。", "should_trigger": true},
+  {"id": 5, "split": "held_out", "query": "The public mirror of this repo is stale — sync it from what we declared publishable.", "should_trigger": true},
+  {"id": 6, "split": "held_out", "query": "把 docs/research 这个目录从发布清单里撤下来，以后别发了。", "should_trigger": true},
+  {"id": 7, "split": "development", "query": "帮我把这个 npm 包发布到 registry。", "should_trigger": false},
+  {"id": 8, "split": "development", "query": "Push my local commits to the private origin and tell me the result.", "should_trigger": false},
+  {"id": 9, "split": "development", "query": "Help me purge a leaked API key from this private repo's history.", "should_trigger": false},
+  {"id": 10, "split": "held_out", "query": "Add a deployment manifest for this repo to our staging k8s cluster.", "should_trigger": false},
+  {"id": 11, "split": "held_out", "query": "帮我配一下全局 git 密钥扫描 hook，让每个仓库提交前都跑 gitleaks。", "should_trigger": false},
+  {"id": 12, "split": "held_out", "query": "这个 repo 没设 origin，帮我把远端配好并推上去。", "should_trigger": false}
+]

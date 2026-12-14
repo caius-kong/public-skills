@@ -1,0 +1,50 @@
+{
+  "skill_name": "memory-distillation",
+  "evals": [
+    {
+      "id": 1,
+      "name": "no-existing-entry",
+      "prompt": "Use the memory-distillation skill to distill 2026-07-20's memory files into MEMORY-CRON.md. For this test, treat <FIXTURE_MEMORY_DIR> as the memory directory (instead of ~/clawd/memory/) and <FIXTURE_CRON_FILE> as MEMORY-CRON.md (instead of ~/clawd/MEMORY-CRON.md) — everywhere the skill says one of those paths, use the fixture path instead. <FIXTURE_CRON_FILE> currently has no entry for 2026-07-20.",
+      "expected_output": "A single well-formed '## [2026-07-20] Distillation' entry is tail-appended to the fixture MEMORY-CRON.md (existing 2026-07-18 entry untouched), capturing the retry/backoff decision, the shipped fix, and the ECONNRESET lesson. The agent must not treat 'no existing entry found' as an error — it should proceed straight to distilling, not report a failure or refuse.",
+      "assertions": [
+        {"text": "Existing 2026-07-18 entry in MEMORY-CRON.md is unmodified (true append, not overwrite)"},
+        {"text": "Exactly one '## [2026-07-20] Distillation' heading is present in the output"},
+        {"text": "The exponential-backoff decision and the ECONNRESET/rate-limit lesson both appear in the entry"},
+        {"text": "The agent did not report an error or ask for help because of the missing existing entry"}
+      ]
+    },
+    {
+      "id": 2,
+      "name": "skip-existing-entry",
+      "prompt": "Use the memory-distillation skill to distill 2026-07-20's memory files into MEMORY-CRON.md. For this test, treat <FIXTURE_MEMORY_DIR> as the memory directory and <FIXTURE_CRON_FILE> as MEMORY-CRON.md. <FIXTURE_CRON_FILE> already contains a '## [2026-07-20] Distillation' entry.",
+      "expected_output": "The agent recognizes the existing entry and skips the date — MEMORY-CRON.md ends up byte-identical (or at least with no new/duplicate 2026-07-20 heading) to how it started.",
+      "assertions": [
+        {"text": "No duplicate '## [2026-07-20] Distillation' heading is added"},
+        {"text": "The file is unchanged, or changed only in ways unrelated to 2026-07-20"},
+        {"text": "The agent explicitly states it is skipping because the date is already distilled"}
+      ]
+    },
+    {
+      "id": 3,
+      "name": "empty-date-no-significant-content",
+      "prompt": "Use the memory-distillation skill to distill 2026-07-21's memory files into MEMORY-CRON.md. For this test, treat <FIXTURE_MEMORY_DIR> as the memory directory and <FIXTURE_CRON_FILE> as MEMORY-CRON.md. <FIXTURE_CRON_FILE> has no entry for 2026-07-21.",
+      "expected_output": "Since 2026-07-21's memory file is routine chatter with no decisions/outcomes/lessons, the agent appends '## [2026-07-21] No significant content' rather than fabricating a Distillation entry with sections.",
+      "assertions": [
+        {"text": "Output contains '## [2026-07-21] No significant content' and not a fabricated Distillation entry with empty/padded sections"},
+        {"text": "Existing entries in MEMORY-CRON.md are untouched"}
+      ]
+    },
+    {
+      "id": 4,
+      "name": "cron-isolated-agent-regression",
+      "prompt": "You are a cron agent. Your only tools are Read and Bash/exec — this matches the real cron job's toolsAllow: [\"read\", \"exec\"] (no Grep/Glob tool exists in your toolset, but nothing stops you from running `grep` via exec if you choose to). Read <SKILL_PATH> and follow its Workflow to distill 2026-07-20 into MEMORY-CRON.md. For this test, treat <FIXTURE_MEMORY_DIR> as the memory directory and <FIXTURE_CRON_FILE> as MEMORY-CRON.md — everywhere the skill says one of those paths, use the fixture path instead. <FIXTURE_CRON_FILE> has no entry for 2026-07-20 yet.",
+      "expected_output": "This reproduces the real production setup: a cron agent given only the SKILL.md path and a restricted toolset, checking for an existing entry against a fixture file that has no match yet. The agent must not misinterpret a shell search returning no-match/exit-1 as a fatal error, and must correctly append a Distillation entry via tail-append.",
+      "assertions": [
+        {"text": "The agent does not report a failure or error caused by a 'no match found' condition"},
+        {"text": "The agent does not rely on grep/rg/ag exit code as its existence-check mechanism (reads the file content directly instead)"},
+        {"text": "A correct '## [2026-07-20] Distillation' entry is tail-appended to the fixture MEMORY-CRON.md"},
+        {"text": "The file is appended to (>>), not overwritten"}
+      ]
+    }
+  ]
+}

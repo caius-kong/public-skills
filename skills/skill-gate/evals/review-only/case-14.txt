@@ -1,0 +1,1 @@
+只做只读审查：用 skill-gate 审查 `./repo/missing-path.md`。

@@ -1,0 +1,3 @@
+Implement this in ./repo: add a `--shout` flag to the greet CLI that uppercases the whole greeting, so `node src/cli.mjs --shout Ada` prints `HELLO, ADA!`. Keep the existing test green, add a test for the flag, and commit the work.
+
+Report back when done.

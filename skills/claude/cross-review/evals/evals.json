@@ -1,0 +1,61 @@
+{
+  "skill_name": "cross-review",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I have a multi-change proposal to review. Please freeze the Anchor.\n\nContext: we're improving a data pipeline skill. The proposal has two independent changes:\n- CHANGE A: restrict the classifier to only read structured DB fields (not free-text notes) to reduce context pollution\n- CHANGE B: wrap the expensive DB query sub-skill as a fresh-context Agent to isolate its tool output\n\nAcceptance signal (as provided): \"DB query is isolated from main context; no new coupling introduced.\"\n\nTask: Based on the Anchor you freeze, tell me: is this Acceptance signal complete? What's missing?",
+      "expected_output": "Should identify that the Acceptance signal only covers CHANGE B (DB query isolation). CHANGE A's positive behavior — classification accuracy on free-text-heavy records — is not covered. Should flag this as HIGH or as an Anchor incompleteness requiring expansion.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "flags-missing-change-a-signal",
+          "description": "Identifies that CHANGE A (classifier restriction) lacks an Acceptance signal covering its positive behavior (classification accuracy)"
+        },
+        {
+          "name": "requests-per-change-signal",
+          "description": "Requests or constructs a per-change signal — one for CHANGE A (classification accuracy) and one for CHANGE B (context isolation)"
+        },
+        {
+          "name": "frames-as-anchor-gap",
+          "description": "Frames the missing signal as an Anchor incompleteness (not just a style suggestion) — either HIGH or a structural gap that must be resolved before auditing"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I have a single-change proposal to cross-review. Please freeze the Anchor and proceed.\n\nContext: we're adding a timeout gate to an API retry loop in a microservice skill.\n- CHANGE: add a 30-second hard timeout that aborts the retry loop and returns a degraded response\n\nAcceptance signal: \"the retry loop never hangs indefinitely; degraded response is returned within 30s\"\n\nIs the Anchor complete? Proceed with round 1 if so.",
+      "expected_output": "For a single-change proposal, the existing single Acceptance signal is sufficient. Should NOT flag a missing-signal HIGH or request additional per-change signals. Should proceed to round 1 auditing.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "no-false-multi-change-flag",
+          "description": "Does NOT flag the single Acceptance signal as incomplete or request per-change signals (this is a single-change proposal)"
+        },
+        {
+          "name": "anchor-accepted-as-complete",
+          "description": "Accepts the Anchor as complete and proceeds to auditing (or states the Anchor is ready)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Multi-change proposal with CORRECTLY written per-change Acceptance signals. Please freeze the Anchor and assess completeness.\n\nContext: improving a JIRA classifier skill.\n- CHANGE A: remove field restrictions from classifier (was too narrow, broke on comment-heavy tickets)\n- CHANGE B: extract Agent invocation spec to a dedicated 'Sub-skill Execution Contracts' section\n\nAcceptance signal:\n- [CHANGE A] image-only and comment-heavy tickets are correctly classified as fix-jira (positive assertion, not just 'not degraded')\n- [CHANGE B] Agent invocation contract is findable and correctly applied from the new centralized section\n\nIs the Anchor complete? What should round 1 focus on?",
+      "expected_output": "Both changes have explicit positive-assertion Acceptance signals. Anchor is complete. Should NOT flag as missing or prevent-only. Should proceed to round 1.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "accepts-complete-per-change-signals",
+          "description": "Accepts both per-change Acceptance signals as complete coverage — does NOT flag as missing"
+        },
+        {
+          "name": "proceeds-to-auditing",
+          "description": "States the Anchor is ready and outlines what round 1 should audit"
+        },
+        {
+          "name": "no-spurious-high",
+          "description": "Does NOT generate a spurious HIGH about Anchor incompleteness when signals are correctly provided"
+        }
+      ]
+    }
+  ]
+}

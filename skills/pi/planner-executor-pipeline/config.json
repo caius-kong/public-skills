@@ -1,0 +1,24 @@
+{
+  "nodes": {
+    "PLAN": {
+      "model": "custom/gpt-6.1-sol",
+      "thinking": "medium"
+    },
+    "EVIDENCE": {
+      "model": "custom/deepseek-v4.1-flash",
+      "thinking": "high"
+    },
+    "TEST_AUTHOR": {
+      "model": "custom/deepseek-v4.1-flash",
+      "thinking": "high"
+    },
+    "EXECUTE": {
+      "model": "custom/deepseek-v4.1-flash",
+      "thinking": "high"
+    },
+    "CONFORMANCE": {
+      "model": "custom/glm-5.3-flash",
+      "thinking": "max"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Global pre-merge-commit hook via core.hooksPath (~/.git-hooks-global)
+# git runs `pre-commit` for ordinary commits but NOT for merge auto-commits, so
+# without this hook the secret trio never sees a merge. Same chaining order and
+# the same trio as pre-commit: global side first, repo-local pre-merge-commit
+# after, both always run; a non-zero exit from either side aborts the merge.
+# Repo-local hooks are skipped entirely (global side only, no chaining):
+#   git config --global secret-scan-hooks.override true
+set -u
+export PATH="$HOME/.local/bin:$HOME/go/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+fail=0
+
+if [ -x "$(command -v pre-commit)" ] && [ -f .pre-commit-config.yaml ]; then
+  printf 'pi-global: repo manages hooks via pre-commit framework, delegating\n' >&2
+  pre-commit run --hook-stage pre-merge-commit || fail=1
+elif ! command -v git-secrets >/dev/null 2>&1 && ! command -v gitleaks >/dev/null 2>&1 && ! command -v betterleaks >/dev/null 2>&1; then
+  printf 'pi-global: no secret scanner installed (git-secrets, gitleaks, betterleaks); merge NOT scanned\n' >&2
+elif [ -z "$(git diff-index --cached --name-only HEAD -- 2>/dev/null)" ] && git rev-parse --verify HEAD >/dev/null 2>&1; then
+  : # A merge that changes nothing (`-s ours`) has no new content to scan.
+else
+  if command -v git-secrets >/dev/null 2>&1; then
+    git-secrets --pre_commit_hook -- || fail=1
+  fi
+  if command -v gitleaks >/dev/null 2>&1; then
+    gitleaks git --pre-commit --staged --redact --no-banner || fail=1
+  fi
+  if command -v betterleaks >/dev/null 2>&1; then
+    betterleaks git --pre-commit --staged --redact --no-banner || fail=1
+  fi
+fi
+
+# repo-local pre-merge-commit: chained after the global side, never instead
+if [ "$(git config --global --get secret-scan-hooks.override 2>/dev/null)" != "true" ]; then
+  lh="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/pre-merge-commit"
+  if [ -f "$lh" ] && [ -x "$lh" ] && ! cmp -s "$lh" "$0" 2>/dev/null; then
+    printf 'pi-global: chaining repo-local pre-merge-commit (after the global scan)\n' >&2
+    "$lh" "$@" || fail=1
+  fi
+fi
+exit $fail

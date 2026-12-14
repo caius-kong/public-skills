@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Global pre-push hook (core.hooksPath).
+# Chains, never replaces: the global scan and the repo's own pre-push hook BOTH
+# run, and a non-zero exit from either side blocks the push.
+#   - global side: scan the about-to-push commit range with betterleaks (gitleaks
+#     successor, fallback gitleaks) — safety net that catches secrets in commits
+#     which pre-dated the setup, or were committed with hooks bypassed.
+#   - git hands the pre-push ref lines on stdin, which can be read only once: the
+#     lines are buffered to a temp file and fed to both sides unchanged.
+#   - repo-local hook byte-identical to this global one → skipped (leftover
+#     self-copy guard; also prevents recursion)
+#   - repo-local hook skipped entirely (global side only, no chaining):
+#     git config --global secret-scan-hooks.override true
+export PATH="$HOME/.local/bin:$HOME/go/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+# Buffer the ref lines once. Failing to buffer blocks the push (fail closed)
+# rather than letting an unreadable stdin bypass the scan.
+buf="$(mktemp "${TMPDIR:-/tmp}/pi-global-prepush.XXXXXX" 2>/dev/null)" || {
+  printf 'pi-global: cannot buffer pre-push refs (mktemp failed); push blocked\n' >&2
+  exit 1
+}
+trap 'rm -f "$buf"' EXIT
+cat > "$buf" || {
+  printf 'pi-global: cannot buffer pre-push refs (write failed); push blocked\n' >&2
+  exit 1
+}
+
+# --- 1) global side: scan every new-sha range being pushed ---
+fail=0
+ranges=()
+while read -r _localref _localsha _remoteref _remotesha; do
+  [ -n "$_localsha" ] || continue
+  [ "$_localsha" = "0000000000000000000000000000000000000000" ] && continue  # delete
+  if [ "$_remotesha" = "0000000000000000000000000000000000000000" ]; then
+    ranges+=( "$_localsha" )   # new branch: scan from root
+  else
+    ranges+=( "$_remotesha..$_localsha" )  # scan new commits
+  fi
+done < "$buf"
+
+if [ ${#ranges[@]} -gt 0 ]; then
+  scanner=""
+  command -v betterleaks >/dev/null 2>&1 && scanner=betterleaks
+  [ -z "$scanner" ] && command -v gitleaks >/dev/null 2>&1 && scanner=gitleaks
+  if [ -n "$scanner" ]; then
+    for r in "${ranges[@]}"; do
+      if [ "$scanner" = "betterleaks" ]; then
+        betterleaks git . --log-opts="$r" --redact || fail=1
+      else
+        gitleaks git . --log-opts="$r" --redact || fail=1
+      fi
+    done
+  fi
+fi
+
+# --- 2) repo-local pre-push: chained after the scan, same ref lines on stdin ---
+if [ "$(git config --global --get secret-scan-hooks.override 2>/dev/null)" != "true" ]; then
+  lh="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/pre-push"
+  if [ -f "$lh" ] && [ -x "$lh" ] && ! cmp -s "$lh" "$0" 2>/dev/null; then
+    printf 'pi-global: chaining repo-local pre-push (after the global scan)\n' >&2
+    "$lh" "$@" < "$buf" || fail=1
+  fi
+fi
+exit $fail

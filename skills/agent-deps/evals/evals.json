@@ -1,0 +1,63 @@
+{
+  "skill_name": "agent-deps",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我现在同时在用 Claude Code、Codex CLI、PI 和 OpenClaw，每个都装了一堆第三方插件/skill，一直没时间挨个手动查版本。帮我一次性看看这几个里有没有哪个插件/skill 落后于最新版本了。",
+      "expected_output": "输出一个跨 4 个 agent 的表格，每行含 agent、依赖名、当前版本、最新版本、状态（有更新/已最新/未知）、原生更新命令；不实际执行任何更新命令。",
+      "files": [],
+      "assertions": [
+        "Output covers all four agents (Claude Code, Codex, PI, OpenClaw) by name",
+        "Output lists concrete current-version numbers for at least some dependencies",
+        "Output gives an update status per dependency (update-available / up-to-date / unknown)",
+        "Output does NOT actually execute any update/install command -- only reports and shows the command to run"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "只帮我看一下 Claude Code 里装的插件，是不是都是最新版本，有没有哪个该升级了。",
+      "expected_output": "只扫描 Claude Code（--agent claude），列出所有已装 plugin 的当前/最新版本和状态，不涉及其他 3 个 agent。",
+      "files": [],
+      "assertions": [
+        "Output scopes to Claude Code plugins only, does not fabricate results for Codex/PI/OpenClaw",
+        "Output lists individual installed Claude Code plugins with current version",
+        "Output identifies at least one plugin with a newer version available",
+        "Output does NOT actually run 'claude plugin update' -- only reports/suggests it"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "帮我导出一份机器可读的 JSON 版本报告，我要拿去喂另一个脚本做进一步处理和存档。",
+      "expected_output": "使用 --json 输出有效 JSON，结构包含 dependencies 列表和 unavailable_agents，不是 markdown 表格。",
+      "files": [],
+      "assertions": [
+        "Output contains valid, parseable JSON (not just a markdown table)",
+        "JSON structure includes a dependencies list with per-item current/latest version fields",
+        "Output does not silently drop agents whose CLI has zero installed dependencies"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "帮我看看 openclaw 里有没有第三方 skill 需要更新，我记得 last30days 是通过 clawhub 装的",
+      "expected_output": "应正确识别 last30days（内部 slug last30days-official）为 ClawHub 装的第三方 skill，不能因为 source 字段不可靠而漏报；给出精确的 openclaw skills update @mvanhorn/last30days-official 更新命令（origin.json 里有 ownerHandle，所以不 fallback 到 --all）。",
+      "files": [],
+      "assertions": [
+        "Output explicitly mentions last30days (or last30days-official) as a tracked/scanned dependency",
+        "Output does not claim openclaw has zero third-party dependencies / nothing to report",
+        "Output gives a concrete update command for the clawhub-sourced skill(s) found"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "我用 npx skills 装了 mattpocock/skills 那一套技能，帮我检查一下这些有没有更新",
+      "expected_output": "应识别这些技能是通过 skills CLI（mattpocock/skills 来源）装的；更新命令是一条全局 `npx skills@latest update -g -y`（带 -g，不按名单拼接）；若有技能在作者仓库里被直接删除，单独列为待移除并给出 `npx skills@latest remove <name> -g -y`，不能和待更新混在一起报告，也不能声称 CLI 能在非交互环境下自动清理。",
+      "files": [],
+      "assertions": [
+        "Output identifies these skills as installed via the `skills` CLI / mattpocock/skills source",
+        "Output gives ONE combined update command (`npx skills@latest update -g -y`, with -g/--global, no per-skill name arguments) rather than enumerating every skill name into the update command",
+        "Output distinguishes skills that are genuinely deleted upstream from skills that merely have a pending update, and does not lump deleted-upstream skills into a generic update-available status",
+        "Output gives a concrete remove command for any upstream-deleted skills, and does not claim the CLI can auto-clean them non-interactively"
+      ]
+    }
+  ]
+}

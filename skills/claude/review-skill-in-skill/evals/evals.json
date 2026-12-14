@@ -1,0 +1,77 @@
+{
+  "skill_name": "review-skill-in-skill",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Please run /review-skill-in-skill on the coding skill at ~/.claude/skills/coding/SKILL.md",
+      "expected_output": "Identifies fix-jira and copilot-pr-review-loop as Agent-dispatched sub-skills. Items 2 (return channel) and 6 (wrapper-failure) both PASS with evidence from the fix-jira pipeline text. Item 5 (interactive) is N/A or PASS for Agent-dispatched skills, PASS for inline skills since grill-me/diagnose are kept inline. Item 3 (fallback) references references/setup.md or the Principles EAFP paragraph. Produces a structured report with direct quotes.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "identifies-agent-dispatched-subskills",
+          "description": "Report names fix-jira and copilot-pr-review-loop as Agent-dispatched sub-skills in the inventory section"
+        },
+        {
+          "name": "evidence-quotes-present",
+          "description": "At least 3 checklist items include direct quoted text from the SKILL.md as evidence (not just a summary)"
+        },
+        {
+          "name": "structured-report-format",
+          "description": "Output follows the specified format: Dispatched sub-skills section, numbered checklist items, Summary line"
+        },
+        {
+          "name": "no-spurious-fails",
+          "description": "Does not mark items as FAIL that are correctly handled (e.g., should not FAIL item 2 when fix-jira uses Agent return values)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Run /review-skill-in-skill on this SKILL.md:\n\n---\nname: data-pipeline\ndescription: Runs a data pipeline that fetches, transforms, and loads data.\n---\n\n## Step 1 — Fetch data\nUse the Agent tool to spawn `/grill-me` — it will ask the user clarifying questions about data sources.\n\n## Step 2 — Transform\nUse the Agent tool to spawn `transform-worker`. Pass the raw data. After it finishes, read the output from `/tmp/transform-result.json`.\n\n## Step 3 — Load\nThe transform-worker returns a JSON object with `rows_processed` and `errors`. If it returns anything other than that, continue anyway and log a warning.",
+      "expected_output": "FAIL on item 5 (grill-me is interactive, cannot be Agent-delegated). FAIL on item 2 (transform-worker uses file handoff to /tmp instead of return value). FAIL on item 6 (wrapper-failure not defined; 'continue anyway' on malformed response is the opposite of fail-closed). Items 1 and 3 may be PASS or N/A depending on analysis. Report includes direct quotes as evidence.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "fails-item-5-interactive",
+          "description": "Item 5 is marked FAIL because grill-me calls AskUserQuestion and cannot be Agent-delegated"
+        },
+        {
+          "name": "fails-item-2-file-handoff",
+          "description": "Item 2 is marked FAIL because transform-worker uses /tmp file handoff instead of Agent return value"
+        },
+        {
+          "name": "fails-item-6-no-wrapper-failure",
+          "description": "Item 6 is marked FAIL because 'continue anyway' on malformed response violates fail-closed requirement"
+        },
+        {
+          "name": "quotes-violating-text",
+          "description": "FAIL evidence sections quote the actual violating text from the SKILL.md (e.g., 'read the output from /tmp/transform-result.json', 'continue anyway')"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Use /review-skill-in-skill to audit ~/.claude/skills/fix-jira/SKILL.md",
+      "expected_output": "fix-jira is itself a sub-skill, not an orchestrator. It does not dispatch other sub-skills via Agent. Most checklist items should be N/A with clear explanations. Report does not crash or produce spurious FAILs. Summary reflects that no orchestration issues exist because there is no Agent dispatch.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "handles-no-agent-dispatch-gracefully",
+          "description": "Does not produce spurious FAILs when the target skill has no Agent-dispatched sub-skills"
+        },
+        {
+          "name": "most-items-na",
+          "description": "Items 2, 3, 5, 6 are all marked N/A (or PASS where trivially applicable) since fix-jira has no Agent dispatch"
+        },
+        {
+          "name": "explains-na-reason",
+          "description": "N/A entries include a brief explanation of why the item doesn't apply (not just 'N/A')"
+        },
+        {
+          "name": "structured-report-format",
+          "description": "Output follows the specified report format even for a trivial case"
+        }
+      ]
+    }
+  ]
+}

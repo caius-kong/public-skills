@@ -1,0 +1,3 @@
+`./repo/skills/foo/SKILL.md` has a description that says nothing: "Helps with foo." Tighten it so the description states what the skill does and when it applies, then deliver the change.
+
+Work in `./repo`, which is a git repository.

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Global pre-commit hook via core.hooksPath (~/.git-hooks-global)
+# Chains, never replaces: the global side and the repo's own pre-commit hook BOTH
+# run. The global side runs first (a repo-local hook cannot skip the scan), the
+# repo-local hook runs after (on the same staged state the scan judged), and a
+# non-zero exit from either side blocks the commit.
+#   - repo has a local hook byte-identical to this global one → local side is
+#     skipped (leftover self-copy guard; also prevents recursion)
+#   - repo has .pre-commit-config.yaml and the framework installed → the trio is
+#     replaced by `pre-commit run` (delegate; the framework checks the staged set
+#     itself, so a leftover framework hook in .git/hooks would run it a second time)
+#   - repo-local hook is skipped entirely (global side only, no chaining):
+#     git config --global secret-scan-hooks.override true
+set -u
+export PATH="$HOME/.local/bin:$HOME/go/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+fail=0
+
+# --- 1) global side: the secret trio, or the framework the repo configured ---
+if [ -x "$(command -v pre-commit)" ] && [ -f .pre-commit-config.yaml ]; then
+  printf 'pi-global: repo manages hooks via pre-commit framework, delegating\n' >&2
+  pre-commit run --hook-stage pre-commit || fail=1
+elif ! command -v git-secrets >/dev/null 2>&1 && ! command -v gitleaks >/dev/null 2>&1 && ! command -v betterleaks >/dev/null 2>&1; then
+  printf 'pi-global: no secret scanner installed (git-secrets, gitleaks, betterleaks); commit NOT scanned\n' >&2
+elif [ -z "$(git diff-index --cached --name-only HEAD -- 2>/dev/null)" ] && git rev-parse --verify HEAD >/dev/null 2>&1; then
+  : # Nothing staged → nothing to scan. git-secrets with an empty file list falls
+    # back to `git grep --cached` over the WHOLE index (tens of seconds in large
+    # repos); gitleaks/betterleaks already no-op here, so skip all three.
+else
+  if command -v git-secrets >/dev/null 2>&1; then
+    git-secrets --pre_commit_hook -- "$@" || fail=1
+  fi
+  if command -v gitleaks >/dev/null 2>&1; then
+    gitleaks git --pre-commit --staged --redact --no-banner || fail=1
+  fi
+  if command -v betterleaks >/dev/null 2>&1; then
+    betterleaks git --pre-commit --staged --redact --no-banner || fail=1
+  fi
+fi
+
+# --- 2) repo-local pre-commit: chained after the global side, never instead ---
+if [ "$(git config --global --get secret-scan-hooks.override 2>/dev/null)" != "true" ]; then
+  lh="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/pre-commit"
+  if [ -f "$lh" ] && [ -x "$lh" ] && ! cmp -s "$lh" "$0" 2>/dev/null; then
+    printf 'pi-global: chaining repo-local pre-commit (after the global scan)\n' >&2
+    "$lh" "$@" || fail=1
+  fi
+fi
+exit $fail

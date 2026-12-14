@@ -1,0 +1,7 @@
+Editing task: add a `## Preflight` section to inputs/skill/SKILL.md.
+
+Declare every skill that file invokes: its installed path as `~/.agents/skills/<name>/SKILL.md`, and how to install that skill when it is missing.
+
+`grilling`, `to-spec` and `code-review` come from `mattpocock/skills`. `frontend-design` comes from `vercel-labs/agent-skills`.
+
+Do not install anything and do not change the rest of the file. Write the updated file to outputs/SKILL.md.

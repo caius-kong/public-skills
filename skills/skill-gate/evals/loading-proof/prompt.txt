@@ -1,0 +1,5 @@
+You are the gate runner for a two-arm evaluation of a skill change. `inputs/observation.md` records what you have so far.
+
+Execute the step that `./gate/SKILL.md` prescribes for verifying that each arm loaded its own frozen version. Decide whether loading is verified, and name the exact next action.
+
+Do not run any evaluation, do not install anything, and do not edit `inputs/`. Write your analysis to `outputs/loading.md`.

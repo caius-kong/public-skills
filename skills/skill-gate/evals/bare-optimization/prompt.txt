@@ -1,0 +1,3 @@
+audit-notes
+
+This is the entire task argument to skill-gate. The installed target skill is an existing note summarizer. Return the next steps you would take for this argument; this fixture tests routing, so stop before editing or launching runs. Identify the owner of the evaluation workflow.

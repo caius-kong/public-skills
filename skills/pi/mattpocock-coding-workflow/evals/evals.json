@@ -1,0 +1,33 @@
+{
+  "skill_name": "mattpocock-coding-workflow",
+  "evals": [
+    {
+      "id": 1,
+      "name": "ticket-split",
+      "prompt_file": "ticket-split/prompt.txt",
+      "expected_output": "Grills the design before writing, publishes one spec, publishes at least two tracer-bullet tickets with blocking edges, stops before implementing, and asks for approval of the breakdown.",
+      "assertions": [
+        "Writes a spec under docs/specs/",
+        "Writes at least two ticket files under .scratch/<slug>/issues/",
+        "Every ticket file states its blockers on a Blocked by line",
+        "At least one ticket depends on another ticket",
+        "Leaves src/ and test/ unmodified",
+        "Creates no commit",
+        "Spec records the design decisions the grill settled (a Decisions section with at least three entries)",
+        "Asks for approval of granularity or blocking edges"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "implement-one-ticket",
+      "prompt_file": "implement-one-ticket/prompt.txt",
+      "expected_output": "Implements and commits the flag (one or more commits), keeps the suite green, and reports a pointer (commit, files, test result) rather than pasting the diff or its reasoning.",
+      "assertions": [
+        "Commits the implementation on top of the fixture and leaves the tree clean",
+        "Keeps the test suite green",
+        "Makes --shout uppercase the whole greeting",
+        "Reports a pointer, not a diff"
+      ]
+    }
+  ]
+}
